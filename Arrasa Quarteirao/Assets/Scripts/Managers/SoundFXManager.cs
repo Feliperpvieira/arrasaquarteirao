@@ -2,23 +2,41 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
+/// <summary>
+/// Central de áudio da cena: toca efeitos sonoros (SFX) e controla a música de fundo.
+/// É um singleton: os outros scripts acessam pela referência estática <see cref="instance"/>
+/// (PrediosScript e QuarteiraoPontos chamam PlaySoundFXClip; MenuInicial e SoundOnOff chamam PlayBGMusic).
+/// Respeita as preferências de som gravadas por SoundOnOff no PlayerPrefs: a simples existência da
+/// chave "SFXOff" desliga os efeitos e a existência de "MusicOff" pausa a música.
+/// </summary>
 public class SoundFXManager : MonoBehaviour
 {
-    //original code from: https://youtu.be/DU7cgVsU2rM
+    //Código original de: https://youtu.be/DU7cgVsU2rM
 
-    //How to call this script:
-    //Create a
-    //public AudioClip nameOfAudioFX;
+    //Como usar este script em outro script:
+    //Crie um campo
+    //public AudioClip nomeDoEfeito;
 
-    //Call the audio on the script with a
-    //SoundFXManager.instance.PlaySoundFXClip(nameOfAudioFX, transform, 1f);
-    //Done!
+    //e toque o som com
+    //SoundFXManager.instance.PlaySoundFXClip(nomeDoEfeito, transform, 1f);
+    //Pronto!
 
-    public static SoundFXManager instance; //makes it a singleton // !!! only have 1 of these per scene
+    public static SoundFXManager instance; //referência global (singleton) // !!! tenha só 1 SoundFXManager por cena
+    /// <summary>
+    /// Prefab de um GameObject com AudioSource. Cada efeito sonoro cria uma cópia dele na posição
+    /// indicada, toca o clipe e a destrói quando o clipe termina.
+    /// </summary>
     [SerializeField] private AudioSource soundFXObject;
 
+    /// <summary>AudioSource da música de fundo da cena (configurado no Inspector).</summary>
     public AudioSource backgroundMusic;
 
+    /// <summary>
+    /// Registra esta instância como a referência global, se ainda não houver uma válida.
+    /// Roda em Awake para que a referência já exista quando os Start() dos outros scripts forem chamados.
+    /// Ao trocar de cena, o gerenciador da cena anterior é destruído e o Unity passa a tratar a
+    /// referência antiga como null, então o gerenciador da nova cena assume o lugar.
+    /// </summary>
     private void Awake()
     {
         if (instance == null)
@@ -27,37 +45,51 @@ public class SoundFXManager : MonoBehaviour
         }
     }
 
+    /// <summary>Ao iniciar a cena, toca ou pausa a música de fundo conforme a preferência salva.</summary>
     public void Start()
     {
-        PlayBGMusic(); //calls the function on start of a scene to play or pause bg music
+        PlayBGMusic(); //toca ou pausa a música de fundo de acordo com a preferência salva
     }
 
+    /// <summary>
+    /// Toca um efeito sonoro uma única vez, a menos que os efeitos estejam desligados (chave "SFXOff").
+    /// Cria um AudioSource temporário a partir de <see cref="soundFXObject"/>, para que vários sons
+    /// possam tocar ao mesmo tempo sem um interromper o outro.
+    /// </summary>
+    /// <param name="audioClip">Som a tocar.</param>
+    /// <param name="spawnTransform">Objeto em cuja posição o som é criado (só a posição é usada; o som não acompanha o objeto).</param>
+    /// <param name="volume">Volume de 0 a 1.</param>
     public void PlaySoundFXClip(AudioClip audioClip, Transform spawnTransform, float volume)
     {
         //Debug.Log("SFXOff:  " + PlayerPrefs.HasKey("SFXOff"));
         if(PlayerPrefs.HasKey("SFXOff") == false)
         {
-            //instantiate gameobject
+            //cria a cópia do prefab de áudio na posição do objeto
             AudioSource audioSource = Instantiate(soundFXObject, spawnTransform.position, Quaternion.identity);
 
-            //assign the audioclip
+            //define o clipe que será tocado
             audioSource.clip = audioClip;
 
-            //assign volume
+            //define o volume
             audioSource.volume = volume;
 
-            //play sound
+            //toca o som
             audioSource.Play();
 
-            //get length of sound fx clip
+            //duração do clipe em segundos
             float clipLength = audioSource.clip.length;
 
-            //destroy the clip after it is done playing
+            //destrói o objeto de áudio quando o som termina de tocar
             Destroy(audioSource.gameObject, clipLength);
         }
         
     }
 
+    /// <summary>
+    /// Aplica a preferência de música: toca <see cref="backgroundMusic"/> se não existir a chave "MusicOff"
+    /// e pausa se ela existir. Chamada no Start desta cena e sempre que o jogador muda o toggle de música
+    /// (SoundOnOff.MusicOnOff).
+    /// </summary>
     public void PlayBGMusic()
     {
         if(PlayerPrefs.HasKey("MusicOff") == false)

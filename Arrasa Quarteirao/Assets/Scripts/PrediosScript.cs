@@ -3,72 +3,102 @@ using System.Collections.Generic;
 using UnityEngine;
 using TMPro;
 
+/// <summary>
+/// Vida, dano e destruição de um prédio.
+/// MonstroScript chama <see cref="TakeDamage"/> a cada batida. Cada batida gera partículas, som e o texto "+1".
+/// Quando a vida chega a zero, o prédio soma <see cref="bonusScore"/> em Pontuacao, toca o som de demolição
+/// e é trocado pelo modelo destruído. Os prédios ficam como filhos de um quarteirão, cujo QuarteiraoPontos
+/// dá o bônus quando todos forem destruídos.
+/// </summary>
 public class PrediosScript : MonoBehaviour
 {
+    /// <summary>Vida máxima do prédio. Definida no Inspector.</summary>
     public float health;
+    /// <summary>Vida atual. Começa igual a health e diminui a cada batida.</summary>
     public float currentHealth;
+    /// <summary>Indica se o prédio ainda está de pé.</summary>
     public bool alive = true;
+    /// <summary>Pontos extras dados quando o prédio é destruído (normalmente maior em prédios maiores).</summary>
     public int bonusScore;
 
-    private int pontosGanhos = 0; //salva a quantidade de pontos ganhos para exibir na tela
+    private int pontosGanhos = 0; //Pontos da batida atual, exibidos no texto flutuante
 
+    /// <summary>Objeto do prédio inteiro, destruído quando o prédio cai.</summary>
     public GameObject inicialState;
+    /// <summary>Prefab do prédio destruído, criado no lugar de inicialState.</summary>
     public GameObject destroyed;
 
+    /// <summary>Partículas criadas a cada batida.</summary>
     [Header("Partículas emitidias")]
     public GameObject particulasColisao;
+    /// <summary>Partículas criadas quando o prédio é destruído.</summary>
     public GameObject particulasDestruicao;
+    /// <summary>Prefab do texto flutuante "+N" que mostra os pontos ganhos.</summary>
     public GameObject txtPontuacaoPrefab;
+    /// <summary>Som de cada batida.</summary>
     public AudioClip damageSoundFX;
+    /// <summary>Som da destruição.</summary>
     public AudioClip demolitionSoundFX;
-    public float alturaTextoPontos; //altura em que o texto vai aparecer na cena
+    public float alturaTextoPontos; //altura (eixo Y) em que o texto de pontos aparece na cena
 
-    // Start is called before the first frame update
+    /// <summary>Começa vivo e com a vida cheia.</summary>
     void Start()
     {
         alive = true;
         currentHealth = health;
     }
 
+    /// <summary>
+    /// Aplica dano ao prédio: desconta a vida, cria partículas, toca o som de batida e mostra o texto de pontos.
+    /// Se a vida chegar a zero, destrói o prédio. Um prédio já destruído ignora a chamada, sem nenhum efeito.
+    /// </summary>
+    /// <param name="damageIntensity">Quanto de vida retirar.</param>
     public void TakeDamage(float damageIntensity)
     {
-        currentHealth -= damageIntensity;
-        Instantiate(particulasColisao, transform.position, Quaternion.identity);
-        SoundFXManager.instance.PlaySoundFXClip(damageSoundFX, transform, 1f);
-        pontosGanhos = 1;
-
-        if (!alive) //Checa se o prédio está vivo. Se não, nada acontece. A exclamação antes de alive significa "se não está alive".
+        if (!alive) //Se o prédio já foi destruído, para aqui antes de qualquer efeito. O "!" significa "não": "se não está vivo".
         {
             return;
         }
 
+        currentHealth -= damageIntensity;
+        Instantiate(particulasColisao, transform.position, Quaternion.identity);
+        SoundFXManager.instance.PlaySoundFXClip(damageSoundFX, transform, 1f);
+        pontosGanhos = 1; //Corresponde ao ponto que MonstroScript soma em cada batida
+
         if (currentHealth <= 0)
         {
-            //Na linha 32 eu digo que mesmo que a vida bata um valor menor que zero, ela vai ser transformada em 0.
-            //Na linha 37 eu pego a variável score que existe no script do Monstro e adiciono o bônus.
+            // Vida chegou a zero: trava em 0, marca como destruído, esconde o objeto e soma o bônus de destruição.
+            // O texto passa a mostrar só o bônus (o +1 da batida continua somado por MonstroScript).
             currentHealth = 0;
             alive = false;
             gameObject.SetActive(false);
             Pontuacao.score = Pontuacao.score + bonusScore;
             pontosGanhos = bonusScore;
             Instantiate(particulasDestruicao, transform.position, Quaternion.identity);
-            SoundFXManager.instance.PlaySoundFXClip(demolitionSoundFX, transform, 1f); //play destruction sfx
+            SoundFXManager.instance.PlaySoundFXClip(demolitionSoundFX, transform, 1f); //Toca o som de destruição
             Replace(inicialState, destroyed);
         }
 
         ShowPontosGanhos(pontosGanhos);
     }
-    
-    //Trocar o estado do prédio de Inteiro pra Destruído
-    void Replace(GameObject state1, GameObject state2) {
+
+    /// <summary>
+    /// Troca o estado do prédio de inteiro para destruído: cria state2 com a mesma posição e rotação
+    /// de state1 e destrói state1. O objeto criado não fica como filho do quarteirão.
+    /// </summary>
+    void Replace(GameObject state1, GameObject state2)
+    {
         Instantiate(state2, state1.transform.position, state1.transform.rotation); //pega a posição e rotação do prédio anterior e replica no novo
         Destroy(state1);
     }
 
+    /// <summary>
+    /// Cria o texto flutuante "+N" acima do prédio, deitado (rotação de 90° em X) para ser lido pela câmera vista de cima.
+    /// </summary>
     void ShowPontosGanhos(int pontuacao)
     {
         Vector3 posicao = transform.position;
-        posicao.y = alturaTextoPontos; //define o y em um ponto mais alto que a construcao para que o texto seja visivel
+        posicao.y = alturaTextoPontos; //define o y em um ponto mais alto que a construção para que o texto seja visível
         var go = Instantiate(txtPontuacaoPrefab, posicao, Quaternion.Euler(90, 0, 0));
         go.GetComponent<TMP_Text>().text = "+" + pontuacao.ToString();
     }
