@@ -25,6 +25,16 @@ public class MonstroScript : MonoBehaviour
     /// <summary>Dano causado a um prédio a cada colisão.</summary>
     public float damage;
 
+    /// <summary>
+    /// Distância máxima, em unidades do mundo, entre o monstro e o cruzamento à frente para que uma direção
+    /// perpendicular apertada no meio de um trecho seja aceita como curva antecipada (o monstro segue até o
+    /// cruzamento e vira). Mais longe que isso, a perpendicular é ignorada e o monstro fica parado.
+    /// A grade tem 1 unidade por célula. Com speed 12, cada unidade equivale a cerca de 83 ms de caminhada.
+    /// Com 0, a curva só é aceita com o monstro exatamente no cruzamento.
+    /// </summary>
+    [Header("Curva antecipada")]
+    public float janelaAntecipacao = 2f;
+
     // Código desativado: prefab de partículas para a colisão, reservado para um efeito futuro (por exemplo, fumaça quando o monstro morrer).
     /*[Header("Partículas ao colidir")]
     public GameObject particulasColisao;*/
@@ -125,8 +135,11 @@ public class MonstroScript : MonoBehaviour
     /// - Sem entrada, o monstro para na hora, mesmo no meio de um trecho.
     /// - Em um cruzamento, anda na direção pedida se houver trecho livre nela; senão, fica parado.
     /// - No meio de um trecho, a mesma direção continua e a direção oposta inverte na hora.
-    ///   Uma direção perpendicular faz o monstro seguir até o próximo cruzamento, onde vira se houver trecho
-    ///   nessa direção ou para se não houver.
+    ///   Uma direção perpendicular só move o monstro se o cruzamento à frente (o destino do trecho) tiver
+    ///   trecho livre nessa direção e estiver a no máximo janelaAntecipacao unidades: ele segue até lá e vira.
+    ///   Caso contrário, a entrada é ignorada e o monstro fica parado, para que, num trecho só horizontal,
+    ///   cima e baixo não o façam andar para os lados (e vice-versa num trecho só vertical), e para que a
+    ///   curva não seja guardada desde muito antes do cruzamento.
     /// Quando o passo passa de um cruzamento, a distância que sobra é usada já no trecho seguinte,
     /// para a velocidade não cair nas curvas.
     /// </summary>
@@ -164,10 +177,19 @@ public class MonstroScript : MonoBehaviour
                 noDestino = origem;
                 direcaoAtual = direcaoPedida;
             }
-            // Meio do trecho com a mesma direção ou com uma perpendicular: segue na direção atual.
 
             Vector3 alvo = mapa.PosicaoDoNo(noDestino, posicao.y);
             float distancia = Vector3.Distance(posicao, alvo);
+
+            if (direcaoPedida != direcaoAtual
+                && (mapa.Vizinho(noDestino, direcaoPedida) == -1 || distancia > janelaAntecipacao))
+            {
+                // Meio do trecho, direção perpendicular sem rua livre no cruzamento à frente, ou com o cruzamento
+                // ainda fora da janela de antecipação: ignora a entrada.
+                break;
+            }
+            // Meio do trecho com a mesma direção, ou perpendicular com rua livre no cruzamento à frente e dentro
+            // da janela: segue na direção atual até esse cruzamento, onde a próxima volta do laço faz a curva.
             direcaoAndada = direcaoAtual;
 
             if (restante < distancia)
