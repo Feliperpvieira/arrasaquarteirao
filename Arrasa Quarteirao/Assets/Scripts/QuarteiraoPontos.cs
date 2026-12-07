@@ -5,9 +5,10 @@ using TMPro;
 
 /// <summary>
 /// Bônus por quarteirão destruído.
-/// Fica no objeto pai de um quarteirão, cujos filhos são os prédios (PrediosScript). Quando o pai fica
-/// sem nenhum filho, soma <see cref="bonusQuarteiraoScore"/> em Pontuacao, toca um som, mostra o texto
-/// do bônus e se desativa para não pontuar de novo.
+/// Fica no objeto pai de um quarteirão, cujos filhos são os prédios (PrediosScript) e, opcionalmente, outros
+/// objetos como a calçada. Quando não resta nenhum PrediosScript no quarteirão (em qualquer nível da hierarquia),
+/// soma <see cref="bonusQuarteiraoScore"/> em Pontuacao, toca um som, mostra o texto do bônus e se desativa
+/// para não pontuar de novo. Filhos sem PrediosScript não impedem nem atrasam o bônus.
 /// </summary>
 public class QuarteiraoPontos : MonoBehaviour
 {
@@ -19,12 +20,36 @@ public class QuarteiraoPontos : MonoBehaviour
     public AudioClip destroyedBlockFX;
 
     /// <summary>
-    /// Verifica a cada frame se o quarteirão ficou sem filhos. Filhos apenas desativados continuam contando:
-    /// o bônus só sai quando cada prédio é removido com Destroy (o que PrediosScript.Replace faz com inicialState).
+    /// Distância, em unidades do mundo, entre o topo do quarteirão e o texto do bônus.
+    /// Valores pequenos mantêm o texto quase na altura dos telhados, o que o deixa visualmente centralizado
+    /// sobre o quarteirão com a câmera em perspectiva. Aumente se o texto ficar escondido pelos modelos
+    /// destruídos ou por outros objetos.
+    /// </summary>
+    public float margemAcimaDoQuarteirao = 0.5f;
+
+    private Vector3 centroDoQuarteirao; //X/Z: centro visual do quarteirão; Y: topo do quarteirão (ponto mais alto dos Renderers)
+
+    /// <summary>
+    /// Guarda o centro visual e o topo do quarteirão enquanto todos os prédios ainda existem.
+    /// Precisam ser medidos aqui, e não na hora do bônus: quando o bônus sai, os prédios já foram
+    /// destruídos e o modelo destruído criado por PrediosScript.Replace não é filho do quarteirão.
+    /// </summary>
+    void Start()
+    {
+        centroDoQuarteirao = CalcularCentro();
+    }
+
+    /// <summary>
+    /// Verifica a cada frame se ainda existe algum PrediosScript no quarteirão ou em seus descendentes.
+    /// O bônus só sai quando o objeto que contém cada PrediosScript é removido com Destroy (o que
+    /// PrediosScript.Replace faz com inicialState). Como Destroy só remove o objeto no fim do frame,
+    /// o bônus aparece no frame seguinte ao da destruição do último prédio.
+    /// Prédios desativados continuam contando (includeInactive = true); sem isso, desativar um prédio
+    /// liberaria o bônus. Um quarteirão que já começa sem nenhum PrediosScript dá o bônus no primeiro frame.
     /// </summary>
     void Update()
     {
-        if (transform.childCount == 0)
+        if (GetComponentInChildren<PrediosScript>(true) == null)
         {
             Pontuacao.score = Pontuacao.score + bonusQuarteiraoScore;
             if (SoundFXManager.instance != null) //Sem SoundFXManager na cena, pula o som; a exceção impediria o enabled = false abaixo e o bônus seria somado de novo a cada frame
@@ -37,7 +62,40 @@ public class QuarteiraoPontos : MonoBehaviour
     }
 
     /// <summary>
-    /// Cria o texto "+N" do bônus acima do centro do quarteirão, deitado para a câmera vista de cima.
+    /// Calcula o ponto sobre o qual o texto do bônus é centralizado, a partir da caixa que envolve todos os
+    /// Renderers ativos do quarteirão e de seus descendentes (prédios, calçada e outros modelos):
+    /// X e Z são o centro da caixa, e Y é o topo dela (o ponto mais alto do quarteirão).
+    /// A posição do objeto pai não é usada como centro porque o pivô dele pode estar em qualquer ponto,
+    /// sem relação com onde os prédios foram colocados.
+    /// Sem nenhum Renderer ativo no quarteirão, usa a posição do próprio objeto pai.
+    /// </summary>
+    Vector3 CalcularCentro()
+    {
+        Renderer[] renderers = GetComponentsInChildren<Renderer>();
+        if (renderers.Length == 0)
+        {
+            return transform.position;
+        }
+
+        Bounds caixa = renderers[0].bounds;
+        for (int i = 1; i < renderers.Length; i++)
+        {
+            caixa.Encapsulate(renderers[i].bounds);
+        }
+        Vector3 ponto = caixa.center;
+        ponto.y = caixa.max.y;
+        return ponto;
+    }
+
+    /// <summary>
+    /// Cria o texto "+N" do bônus logo acima do topo do quarteirão, no centro visual dele, deitado para a
+    /// câmera vista de cima.
+    /// A altura acompanha o topo do quarteirão em vez de ser um valor fixo bem acima dele por causa da
+    /// paralaxe da câmera em perspectiva: quanto mais perto da câmera o texto fica em relação aos telhados,
+    /// mais ele aparece deslocado na tela para longe do centro da câmera, mesmo estando na posição certa no mundo.
+    /// Limitação: o texto fica pouco acima dos telhados deste quarteirão, então objetos mais altos que ele
+    /// (prédios vizinhos mais altos, o monstro, tanques ou o modelo destruído) podem encobri-lo quando ficam
+    /// entre ele e a câmera. Nesse caso, aumente <see cref="margemAcimaDoQuarteirao"/>.
     /// Sem prefab, ou se o prefab não tiver um componente de texto TextMeshPro, não mostra nada: uma exceção aqui
     /// impediria o enabled = false de Update, e o bônus seria somado de novo a cada frame.
     /// </summary>
@@ -48,8 +106,8 @@ public class QuarteiraoPontos : MonoBehaviour
             return;
         }
 
-        Vector3 posicao = transform.position;
-        posicao.y = 6f; //define o y em um ponto mais alto que a construção para que o texto seja visível
+        Vector3 posicao = centroDoQuarteirao;
+        posicao.y = centroDoQuarteirao.y + margemAcimaDoQuarteirao;
 
         var go = Instantiate(txtBonusPrefab, posicao, Quaternion.Euler(90, 0, 0));
         TMP_Text texto = go.GetComponent<TMP_Text>();

@@ -44,6 +44,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 154a300710fa1fc4ba3d0875d1ad28ca, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  bonusQuarteiraoScore: 0
-  txtBonusPrefab: {fileID: 0}
-  destroyedBlockFX: {fileID: 0}
+  bonusQuarteiraoScore: 50
+  txtBonusPrefab: {fileID: 7614076650050460722, guid: 14e77a088b0c3d545aed54f4598360bd,
+    type: 3}
+  destroyedBlockFX: {fileID: 8300000, guid: e620ce3c4290549529d5111b692a3591, type: 3}
