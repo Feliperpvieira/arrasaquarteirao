@@ -7,13 +7,19 @@ using TMPro;
 /// Bônus por quarteirão destruído.
 /// Fica no objeto pai de um quarteirão, cujos filhos são os prédios (PrediosScript) e, opcionalmente, outros
 /// objetos como a calçada. Quando não resta nenhum PrediosScript no quarteirão (em qualquer nível da hierarquia),
-/// soma <see cref="bonusQuarteiraoScore"/> em Pontuacao, toca um som, mostra o texto do bônus e se desativa
-/// para não pontuar de novo. Filhos sem PrediosScript não impedem nem atrasam o bônus.
+/// soma o bônus em Pontuacao, toca um som, mostra o texto do bônus e se desativa para não pontuar de novo.
+/// Filhos sem PrediosScript não impedem nem atrasam o bônus.
+/// O bônus é proporcional ao tamanho do quarteirão: soma da vida máxima (PrediosScript.health) de todos os
+/// prédios do quarteirão multiplicada por <see cref="multiplicadorBonus"/>, arredondada para inteiro.
 /// </summary>
 public class QuarteiraoPontos : MonoBehaviour
 {
-    /// <summary>Pontos dados quando todos os prédios do quarteirão forem destruídos.</summary>
-    public int bonusQuarteiraoScore;
+    /// <summary>
+    /// Pontos de bônus por ponto de vida dos prédios do quarteirão. Com 1, o bônus é igual à soma das vidas;
+    /// com 0,5, metade dela; com 2, o dobro. O mesmo valor em todos os quarteirões faz os maiores (mais prédios
+    /// ou prédios com mais vida) darem mais bônus que os menores.
+    /// </summary>
+    public float multiplicadorBonus = 1f;
     /// <summary>Prefab do texto flutuante "+N" do bônus.</summary>
     public GameObject txtBonusPrefab;
     /// <summary>Som tocado quando o quarteirão inteiro é destruído.</summary>
@@ -28,15 +34,37 @@ public class QuarteiraoPontos : MonoBehaviour
     public float margemAcimaDoQuarteirao = 0.5f;
 
     private Vector3 centroDoQuarteirao; //X/Z: centro visual do quarteirão; Y: topo do quarteirão (ponto mais alto dos Renderers)
+    private int bonusQuarteirao; //Pontos somados e exibidos quando o quarteirão inteiro é destruído; calculado em Start
 
     /// <summary>
-    /// Guarda o centro visual e o topo do quarteirão enquanto todos os prédios ainda existem.
+    /// Guarda o centro visual, o topo do quarteirão e o valor do bônus enquanto todos os prédios ainda existem.
     /// Precisam ser medidos aqui, e não na hora do bônus: quando o bônus sai, os prédios já foram
     /// destruídos e o modelo destruído criado por PrediosScript.Replace não é filho do quarteirão.
     /// </summary>
     void Start()
     {
         centroDoQuarteirao = CalcularCentro();
+        bonusQuarteirao = CalcularBonus();
+    }
+
+    /// <summary>
+    /// Soma a vida máxima (health, o valor do Inspector) de todos os PrediosScript do quarteirão e de seus
+    /// descendentes, inclusive os desativados, os mesmos que Update considera para liberar o bônus, e multiplica
+    /// por <see cref="multiplicadorBonus"/>.
+    /// Usa health, e não currentHealth, para o resultado não depender da ordem em que os Start dos scripts
+    /// rodam nem de batidas já recebidas.
+    /// O arredondamento usa Mathf.RoundToInt, que leva valores terminados em ,5 para o inteiro par mais
+    /// próximo (2,5 vira 2; 3,5 vira 4). Resultados negativos viram 0, para o bônus nunca tirar pontos.
+    /// </summary>
+    int CalcularBonus()
+    {
+        PrediosScript[] predios = GetComponentsInChildren<PrediosScript>(true);
+        float somaDasVidas = 0f;
+        foreach (PrediosScript predio in predios)
+        {
+            somaDasVidas += predio.health;
+        }
+        return Mathf.Max(0, Mathf.RoundToInt(somaDasVidas * multiplicadorBonus));
     }
 
     /// <summary>
@@ -51,7 +79,7 @@ public class QuarteiraoPontos : MonoBehaviour
     {
         if (GetComponentInChildren<PrediosScript>(true) == null)
         {
-            Pontuacao.score = Pontuacao.score + bonusQuarteiraoScore;
+            Pontuacao.score = Pontuacao.score + bonusQuarteirao;
             if (SoundFXManager.instance != null) //Sem SoundFXManager na cena, pula o som; a exceção impediria o enabled = false abaixo e o bônus seria somado de novo a cada frame
             {
                 SoundFXManager.instance.PlaySoundFXClip(destroyedBlockFX, transform, 1f);
@@ -113,7 +141,7 @@ public class QuarteiraoPontos : MonoBehaviour
         TMP_Text texto = go.GetComponent<TMP_Text>();
         if (texto != null)
         {
-            texto.text = "+" + bonusQuarteiraoScore.ToString();
+            texto.text = "+" + bonusQuarteirao.ToString();
         }
     }
 
