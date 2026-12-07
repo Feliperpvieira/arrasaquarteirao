@@ -27,20 +27,36 @@ public class QuarteiraoPontos : MonoBehaviour
         if (transform.childCount == 0)
         {
             Pontuacao.score = Pontuacao.score + bonusQuarteiraoScore;
-            SoundFXManager.instance.PlaySoundFXClip(destroyedBlockFX, transform, 1f);
+            if (SoundFXManager.instance != null) //Sem SoundFXManager na cena, pula o som; a exceção impediria o enabled = false abaixo e o bônus seria somado de novo a cada frame
+            {
+                SoundFXManager.instance.PlaySoundFXClip(destroyedBlockFX, transform, 1f);
+            }
             ShowPontosBonus();
             enabled = false;
         }
     }
 
-    /// <summary>Cria o texto "+N" do bônus acima do centro do quarteirão, deitado para a câmera vista de cima.</summary>
+    /// <summary>
+    /// Cria o texto "+N" do bônus acima do centro do quarteirão, deitado para a câmera vista de cima.
+    /// Sem prefab, ou se o prefab não tiver um componente de texto TextMeshPro, não mostra nada: uma exceção aqui
+    /// impediria o enabled = false de Update, e o bônus seria somado de novo a cada frame.
+    /// </summary>
     void ShowPontosBonus()
     {
+        if (txtBonusPrefab == null)
+        {
+            return;
+        }
+
         Vector3 posicao = transform.position;
         posicao.y = 6f; //define o y em um ponto mais alto que a construção para que o texto seja visível
 
         var go = Instantiate(txtBonusPrefab, posicao, Quaternion.Euler(90, 0, 0));
-        go.GetComponent<TMP_Text>().text = "+" + bonusQuarteiraoScore.ToString();
+        TMP_Text texto = go.GetComponent<TMP_Text>();
+        if (texto != null)
+        {
+            texto.text = "+" + bonusQuarteiraoScore.ToString();
+        }
     }
 
 }

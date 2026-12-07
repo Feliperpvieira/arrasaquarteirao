@@ -51,6 +51,8 @@ public class PrediosScript : MonoBehaviour
     /// <summary>
     /// Aplica dano ao prédio: desconta a vida, cria partículas, toca o som de batida e mostra o texto de pontos.
     /// Se a vida chegar a zero, destrói o prédio. Um prédio já destruído ignora a chamada, sem nenhum efeito.
+    /// Os efeitos (partículas, som e texto) são opcionais: cada um só é criado se a referência existir, para que
+    /// um campo vazio no Inspector não lance exceção e interrompa a pontuação (o bônus aqui e o +1 em MonstroScript).
     /// </summary>
     /// <param name="damageIntensity">Quanto de vida retirar.</param>
     public void TakeDamage(float damageIntensity)
@@ -61,8 +63,14 @@ public class PrediosScript : MonoBehaviour
         }
 
         currentHealth -= damageIntensity;
-        Instantiate(particulasColisao, transform.position, Quaternion.identity);
-        SoundFXManager.instance.PlaySoundFXClip(damageSoundFX, transform, 1f);
+        if (particulasColisao != null) //Instantiate com prefab vazio lança exceção, que interromperia TakeDamage e o +1 de MonstroScript
+        {
+            Instantiate(particulasColisao, transform.position, Quaternion.identity);
+        }
+        if (SoundFXManager.instance != null) //Sem SoundFXManager na cena, pula o som: a exceção interromperia TakeDamage e o +1 de MonstroScript
+        {
+            SoundFXManager.instance.PlaySoundFXClip(damageSoundFX, transform, 1f);
+        }
         pontosGanhos = 1; //Corresponde ao ponto que MonstroScript soma em cada batida
 
         if (currentHealth <= 0)
@@ -74,8 +82,14 @@ public class PrediosScript : MonoBehaviour
             gameObject.SetActive(false);
             Pontuacao.score = Pontuacao.score + bonusScore;
             pontosGanhos = bonusScore;
-            Instantiate(particulasDestruicao, transform.position, Quaternion.identity);
-            SoundFXManager.instance.PlaySoundFXClip(demolitionSoundFX, transform, 1f); //Toca o som de destruição
+            if (particulasDestruicao != null)
+            {
+                Instantiate(particulasDestruicao, transform.position, Quaternion.identity);
+            }
+            if (SoundFXManager.instance != null) //Sem SoundFXManager na cena, pula o som e segue para a troca de modelo
+            {
+                SoundFXManager.instance.PlaySoundFXClip(demolitionSoundFX, transform, 1f); //Toca o som de destruição
+            }
             Replace(inicialState, destroyed);
         }
 
@@ -85,21 +99,40 @@ public class PrediosScript : MonoBehaviour
     /// <summary>
     /// Troca o estado do prédio de inteiro para destruído: cria state2 com a mesma posição e rotação
     /// de state1 e destrói state1. O objeto criado não fica como filho do quarteirão.
+    /// Sem state2, state1 é destruído mesmo assim: é a destruição de state1 que esvazia o quarteirão e libera o
+    /// bônus de QuarteiraoPontos. Sem state1, não há posição para o modelo destruído, e nada é criado.
     /// </summary>
-    void Replace(GameObject state1, GameObject state2)
-    {
-        Instantiate(state2, state1.transform.position, state1.transform.rotation); //pega a posição e rotação do prédio anterior e replica no novo
+    void Replace(GameObject state1, GameObject state2) {
+        if (state1 == null)
+        {
+            return;
+        }
+
+        if (state2 != null)
+        {
+            Instantiate(state2, state1.transform.position, state1.transform.rotation); //pega a posição e rotação do prédio anterior e replica no novo
+        }
         Destroy(state1);
     }
 
     /// <summary>
     /// Cria o texto flutuante "+N" acima do prédio, deitado (rotação de 90° em X) para ser lido pela câmera vista de cima.
+    /// Sem prefab, ou se o prefab não tiver um componente de texto TextMeshPro, não mostra nada.
     /// </summary>
     void ShowPontosGanhos(int pontuacao)
     {
+        if (txtPontuacaoPrefab == null)
+        {
+            return;
+        }
+
         Vector3 posicao = transform.position;
         posicao.y = alturaTextoPontos; //define o y em um ponto mais alto que a construção para que o texto seja visível
         var go = Instantiate(txtPontuacaoPrefab, posicao, Quaternion.Euler(90, 0, 0));
-        go.GetComponent<TMP_Text>().text = "+" + pontuacao.ToString();
+        TMP_Text texto = go.GetComponent<TMP_Text>();
+        if (texto != null)
+        {
+            texto.text = "+" + pontuacao.ToString();
+        }
     }
 }

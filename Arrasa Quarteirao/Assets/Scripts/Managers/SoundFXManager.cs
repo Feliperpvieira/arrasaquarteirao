@@ -55,6 +55,8 @@ public class SoundFXManager : MonoBehaviour
     /// Toca um efeito sonoro uma única vez, a menos que os efeitos estejam desligados (chave "SFXOff").
     /// Cria um AudioSource temporário a partir de <see cref="soundFXObject"/>, para que vários sons
     /// possam tocar ao mesmo tempo sem um interromper o outro.
+    /// Se faltar o clipe, o prefab <see cref="soundFXObject"/> ou a posição, não toca nada e retorna sem erro:
+    /// o som é opcional e uma exceção aqui interromperia o método que chamou (por exemplo, a pontuação de uma batida).
     /// </summary>
     /// <param name="audioClip">Som a tocar.</param>
     /// <param name="spawnTransform">Objeto em cuja posição o som é criado (só a posição é usada; o som não acompanha o objeto).</param>
@@ -62,6 +64,13 @@ public class SoundFXManager : MonoBehaviour
     public void PlaySoundFXClip(AudioClip audioClip, Transform spawnTransform, float volume)
     {
         //Debug.Log("SFXOff:  " + PlayerPrefs.HasKey("SFXOff"));
+
+        //sem clipe, sem prefab de áudio ou sem posição não há o que tocar: sai sem lançar exceção
+        if (audioClip == null || soundFXObject == null || spawnTransform == null)
+        {
+            return;
+        }
+
         if(PlayerPrefs.HasKey("SFXOff") == false)
         {
             //cria a cópia do prefab de áudio na posição do objeto
@@ -76,8 +85,8 @@ public class SoundFXManager : MonoBehaviour
             //toca o som
             audioSource.Play();
 
-            //duração do clipe em segundos
-            float clipLength = audioSource.clip.length;
+            //duração do clipe em segundos (lida do parâmetro, já verificado acima)
+            float clipLength = audioClip.length;
 
             //destrói o objeto de áudio quando o som termina de tocar
             Destroy(audioSource.gameObject, clipLength);
