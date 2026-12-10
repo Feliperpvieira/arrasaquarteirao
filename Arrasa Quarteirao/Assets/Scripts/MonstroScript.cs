@@ -26,6 +26,13 @@ public class MonstroScript : MonoBehaviour
     public float damage;
 
     /// <summary>
+    /// Quando true, o monstro não anda nem gira: a entrada continua sendo lida, mas o FixedUpdate não a aplica.
+    /// Ligado e desligado pelas armadilhas (ArmadilhaQTE). Os tanques continuam podendo capturar o monstro preso.
+    /// </summary>
+    [HideInInspector]
+    public bool imobilizado = false;
+
+    /// <summary>
     /// Distância máxima, em unidades do mundo, entre o monstro e o cruzamento à frente para que uma direção
     /// perpendicular apertada no meio de um trecho seja aceita como curva antecipada (o monstro segue até o
     /// cruzamento e vira). Mais longe que isso, a perpendicular é ignorada e o monstro fica parado.
@@ -133,6 +140,7 @@ public class MonstroScript : MonoBehaviour
     /// e gira o monstro para a direção em que está andando.
     /// Regras:
     /// - Sem entrada, o monstro para na hora, mesmo no meio de um trecho.
+    /// - Imobilizado por uma armadilha, o monstro fica parado onde está e continua do mesmo ponto ao ser solto.
     /// - Em um cruzamento, anda na direção pedida se houver trecho livre nela; senão, fica parado.
     /// - No meio de um trecho, a mesma direção continua e a direção oposta inverte na hora.
     ///   Uma direção perpendicular só move o monstro se o cruzamento à frente (o destino do trecho) tiver
@@ -145,7 +153,7 @@ public class MonstroScript : MonoBehaviour
     /// </summary>
     void FixedUpdate()
     {
-        if (noAtual == -1 || direcaoPedida == Direcao.Nenhuma)
+        if (noAtual == -1 || direcaoPedida == Direcao.Nenhuma || imobilizado)
         {
             return;
         }
